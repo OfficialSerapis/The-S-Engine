@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+dist/
+build/
+out/
+
+# Environment
+.env
+.env.local
+
+# Logs
+logs
+*.log
+
+# Runtime
+*.pid
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Build artifacts
+*.min.js
+*.bundle.js
+
+# Large assets (optional - use Git LFS for big files)
+*.psd
+*.blend
+*.fbx
+*.obj
+assets/raw/
+
+# Temporary
+*.tmp
+*.temp
+cache/
+temp/
+
+# Hardhat / Blockchain (if any)
+artifacts/
+cache/
+
+# AI models (large)
+*.onnx
+*.pt
+*.h5
+models/large/
