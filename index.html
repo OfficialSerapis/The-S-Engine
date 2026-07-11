@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The S Engine Alpha</title>
+  <style>
+    body { font-family: 'Courier New', monospace; background: #0a0a0a; color: #00ff00; margin: 0; padding: 20px; }
+    button { padding: 12px 20px; margin: 5px; background: #111; color: #0f0; border: 1px solid #0f0; cursor: pointer; }
+    button:hover { background: #222; }
+    canvas { border: 2px solid #0f0; background: #000; display: block; margin: 10px 0; cursor: crosshair; }
+    #output { background: #111; padding: 15px; height: 250px; overflow-y: scroll; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>🌟 The S Engine Alpha</h1>
+  <p>The S AI is online. Click on canvas to interact.</p>
+
+  <div>
+    <button onclick="engine.createMusic()">🎵 Music</button>
+    <button onclick="engine.toggleCodingMode()">🔀 Coding Mode</button>
+    <button onclick="engine.runCommand('@problems', 'current project')">🤖 @problems</button>
+    <button onclick="showHelp()">❓ Help</button>
+    <button onclick="toggleLanguage()">🌐 Toggle Language (EN/中文)</button>
+  </div>
+
+  <canvas id="gameCanvas" width="800" height="400"></canvas>
+  <pre id="output"></pre>
+
+  <script type="module">
+    import { engine } from './core/engine.js';
+    import { showHelp } from './core/main.js';
+
+    window.engine = engine;
+    window.showHelp = showHelp;
+
+    let currentLang = "en";
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawScene() {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0f0';
+      ctx.fillRect(150, 100, 300, 200);
+      ctx.fillStyle = '#ff0';
+      ctx.fillText(currentLang === "en" ? "Interactive Demo Scene" : "交互演示场景", 200, 220);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      log(`Clicked at (${x.toFixed(0)}, ${y.toFixed(0)})`);
+      engine.createMusic(); // Play sound on click
+    });
+
+    function log(text) {
+      const output = document.getElementById('output');
+      output.innerHTML += `[${new Date().toLocaleTimeString()}] ${text}\n`;
+      output.scrollTop = output.scrollHeight;
+    }
+
+    window.toggleLanguage = () => {
+      currentLang = currentLang === "en" ? "zh" : "en";
+      log(currentLang === "en" ? "Language switched to English" : "语言切换为中文");
+      drawScene();
+    };
+
+    // Start
+    drawScene();
+    log("The S Engine started successfully.");
+    engine.runCommand("@problems", "startup").then(log);
+  </script>
+</body>
+</html>
