@@ -18,10 +18,13 @@
 
   <div>
     <button onclick="engine.createMusic()">🎵 Music</button>
-    <button onclick="engine.toggleCodingMode()">🔀 Coding Mode</button>
-    <button onclick="engine.runCommand('@problems', 'current project')">🤖 @problems</button>
-    <button onclick="showHelp()">❓ Help</button>
+    <button onclick="engine.toggleCodingMode(); log('Coding mode: ' + engine.coding.mode)">🔀 Coding Mode</button>
+    <button onclick="engine.runCommand('@problems', 'current project').then(log)">🤖 @problems</button>
+    <button onclick="engine.runCommand('@voice', 'The S Engine UI').then(log)">🗣️ Voice</button>
+    <button onclick="showHelp(); log(showHelp())">❓ Help</button>
     <button onclick="toggleLanguage()">🌐 Toggle Language (EN/中文)</button>
+    <button onclick="togglePhysics()">🧲 Toggle Physics (Realistic/Ragdoll)</button>
+    <button onclick="toggleRenderMode()">🖼️ Toggle Render Mode</button>
   </div>
 
   <canvas id="gameCanvas" width="800" height="400"></canvas>
@@ -35,6 +38,9 @@
     window.showHelp = showHelp;
 
     let currentLang = "en";
+    let physicsProfile = 'realistic';
+    let renderModeIndex = 0;
+    const renderModes = ['3d', '2d', 'vr'];
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
@@ -45,7 +51,10 @@
       ctx.fillStyle = '#0f0';
       ctx.fillRect(150, 100, 300, 200);
       ctx.fillStyle = '#ff0';
-      ctx.fillText(currentLang === "en" ? "Interactive Demo Scene" : "交互演示场景", 200, 220);
+      ctx.font = '20px Courier New';
+      ctx.fillText(currentLang === "en" ? "Interactive Demo Scene" : "交互演示场景", 175, 215);
+      ctx.font = '14px Courier New';
+      ctx.fillText(`FPS ${engine.targetFps} • ${engine.physicsProfile} • ${engine.renderMode}`, 175, 245);
     }
 
     canvas.addEventListener('click', (e) => {
@@ -64,7 +73,23 @@
 
     window.toggleLanguage = () => {
       currentLang = currentLang === "en" ? "zh" : "en";
+      engine.setLanguage(currentLang);
       log(currentLang === "en" ? "Language switched to English" : "语言切换为中文");
+      drawScene();
+    };
+
+    window.togglePhysics = () => {
+      physicsProfile = physicsProfile === 'realistic' ? 'ragdoll' : 'realistic';
+      engine.setPhysicsProfile(physicsProfile);
+      log(`Physics profile set to ${physicsProfile}`);
+      drawScene();
+    };
+
+    window.toggleRenderMode = () => {
+      renderModeIndex = (renderModeIndex + 1) % renderModes.length;
+      const nextMode = renderModes[renderModeIndex];
+      engine.setRenderMode(nextMode);
+      log(`Render mode set to ${nextMode}`);
       drawScene();
     };
 

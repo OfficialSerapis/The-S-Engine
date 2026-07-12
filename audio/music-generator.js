@@ -1,10 +1,19 @@
 export class MusicGenerator {
   constructor() {
-    this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
     this.instruments = ['sine', 'square', 'sawtooth', 'triangle'];
+
+    if (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) {
+      this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    } else {
+      this.audioContext = null;
+    }
   }
 
   playNote(frequency, duration, type = 'sine', volume = 0.3) {
+    if (!this.audioContext) {
+      return false;
+    }
+
     const oscillator = this.audioContext.createOscillator();
     const gain = this.audioContext.createGain();
     
@@ -17,6 +26,7 @@ export class MusicGenerator {
 
     oscillator.start();
     setTimeout(() => oscillator.stop(), duration);
+    return true;
   }
 
   generateMelody(length = 16, bpm = 120) {
