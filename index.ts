@@ -1,5 +1,5 @@
-import { Engine } from './core/Engine';
-import { Scene } from './core/Scene';
+import { S_Engine as Engine } from './core/engine';
+import { Scene } from './core/scene';
 import { GameObject } from './core/GameObject';
 import { Transform } from './math/Transform';
 

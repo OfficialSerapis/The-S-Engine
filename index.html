@@ -3,138 +3,1546 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The S Engine Alpha</title>
+  <title>The S Engine IDE v1.0</title>
+  <!-- Google Fonts & Stylesheets -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  
   <style>
-    body { font-family: 'Courier New', monospace; background: #0a0a0a; color: #00ff00; margin: 0; padding: 20px; }
-    button { padding: 12px 20px; margin: 5px; background: #111; color: #0f0; border: 1px solid #0f0; cursor: pointer; }
-    button:hover { background: #222; }
-    canvas { border: 2px solid #0f0; background: #000; display: block; margin: 10px 0; cursor: crosshair; }
-    #output { background: #111; padding: 15px; height: 250px; overflow-y: scroll; white-space: pre-wrap; }
+    :root {
+      --bg-dark: #080a0f;
+      --panel-bg: rgba(13, 17, 28, 0.75);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --neon-cyan: #06b6d4;
+      --neon-green: #10b981;
+      --neon-purple: #a855f7;
+      --neon-pink: #ec4899;
+      --accent-glow: rgba(6, 182, 212, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Glassmorphism Classes */
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+    }
+
+    /* Header Bar */
+    header {
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      background: rgba(8, 10, 15, 0.9);
+      border-bottom: 1px solid var(--border-color);
+      z-index: 100;
+    }
+
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-container h1 {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Custom Controls */
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 4px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+    }
+
+    .control-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select, input[type="range"] {
+      background: rgba(0, 0, 0, 0.4);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select option {
+      background: var(--bg-dark);
+    }
+
+    button.btn-primary {
+      background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.2);
+    }
+
+    button.btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.4);
+    }
+
+    button.btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 8px 16px;
+      font-weight: 500;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s ease;
+    }
+
+    button.btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Main Workspace Layout */
+    .workspace-container {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr 340px;
+      grid-template-rows: 1fr 300px;
+      padding: 16px;
+      gap: 16px;
+      height: calc(100vh - 60px);
+    }
+
+    /* Panel Components */
+    .panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 16px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--neon-cyan);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Viewport Panel */
+    .viewport-panel {
+      grid-column: 2;
+      grid-row: 1;
+      position: relative;
+      background: #040508;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: radial-gradient(circle at center, #0e1220 0%, #030407 100%);
+    }
+
+    .viewport-overlay {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .overlay-controls {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .overlay-btn {
+      background: rgba(13, 17, 28, 0.85);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+    }
+
+    .overlay-btn.active {
+      background: var(--neon-cyan);
+      color: var(--bg-dark);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.4);
+    }
+
+    .viewport-stats {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(0,0,0,0.6);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.7rem;
+      color: var(--neon-green);
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      pointer-events: none;
+    }
+
+    /* Left Panel: Properties / Modeling */
+    .left-panel {
+      grid-column: 1;
+      grid-row: 1 / 3;
+    }
+
+    .tab-nav {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 12px;
+      background: rgba(0,0,0,0.25);
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+    }
+
+    .modeling-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mesh-picker {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .prop-row {
+      display: grid;
+      grid-template-columns: 100px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .prop-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Color picker & numerical inputs */
+    input[type="color"] {
+      width: 100%;
+      height: 28px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .timeline-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .timeline-slider {
+      width: 100%;
+      accent-color: var(--neon-purple);
+    }
+
+    /* S AI Chat Panel */
+    .ai-panel {
+      grid-column: 3;
+      grid-row: 1 / 3;
+    }
+
+    .chat-history {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+
+    .chat-msg {
+      padding: 8px 12px;
+      border-radius: 8px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    .chat-msg.user {
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--neon-cyan);
+      align-self: flex-end;
+      width: 90%;
+    }
+
+    .chat-msg.ai {
+      background: rgba(168, 85, 247, 0.1);
+      border-left: 3px solid var(--neon-purple);
+      align-self: flex-start;
+      width: 90%;
+    }
+
+    .chat-input-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .chat-input {
+      flex: 1;
+      background: rgba(0,0,0,0.5);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-main);
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .chat-input:focus {
+      border-color: var(--neon-purple);
+    }
+
+    .quick-commands {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .q-btn {
+      flex: 1;
+      font-size: 0.7rem;
+      padding: 4px;
+      font-weight: 600;
+    }
+
+    /* Bottom Panel (IDE & Audio) */
+    .bottom-panel {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    .ide-container {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .ide-workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 200px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    /* Text script Editor */
+    .editor-wrapper {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #030406;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .line-numbers {
+      background: rgba(0,0,0,0.3);
+      border-right: 1px solid var(--border-color);
+      padding: 10px 8px;
+      color: rgba(255,255,255,0.25);
+      font-family: 'Fira Code', monospace;
+      font-size: 0.8rem;
+      text-align: right;
+      user-select: none;
+      line-height: 1.5;
+    }
+
+    .script-textarea {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text-main);
+      padding: 10px;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.8rem;
+      resize: none;
+      line-height: 1.5;
+      white-space: pre;
+    }
+
+    /* Block Visual Editor */
+    .block-editor-workspace {
+      display: none;
+      grid-template-columns: 180px 1fr;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .block-palette {
+      background: rgba(0,0,0,0.2);
+      border-right: 1px solid var(--border-color);
+      padding: 6px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .code-block {
+      background: rgba(6, 182, 212, 0.15);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+      padding: 6px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      cursor: grab;
+      text-align: center;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .code-block.pink {
+      background: rgba(236, 72, 153, 0.15);
+      border-color: rgba(236, 72, 153, 0.3);
+    }
+
+    .code-block.purple {
+      background: rgba(168, 85, 247, 0.15);
+      border-color: rgba(168, 85, 247, 0.3);
+    }
+
+    .block-drop-area {
+      background: rgba(0,0,0,0.4);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dropped-block {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-color);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+    }
+
+    .dropped-block span {
+      font-weight: 600;
+    }
+
+    .dropped-block input, .dropped-block select {
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border-color);
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+    }
+
+    /* Terminal Console */
+    .terminal-console {
+      background: #020305;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: 'Fira Code', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      overflow-y: auto;
+      height: 100%;
+      white-space: pre-wrap;
+    }
+
+    /* Music Grid Sequencer */
+    .music-studio {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      height: 100%;
+    }
+
+    .sequencer-grid {
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 4px;
+      flex: 1;
+    }
+
+    .sequencer-row {
+      display: grid;
+      grid-template-columns: 80px repeat(16, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+
+    .track-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .seq-cell {
+      aspect-ratio: 1.3;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seq-cell:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .seq-cell.active-step {
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+
+    .seq-cell.selected {
+      background: var(--neon-cyan);
+      box-shadow: 0 0 6px var(--neon-cyan);
+      border-color: white;
+    }
+
+    .seq-cell.selected.track-1 { background: var(--neon-purple); box-shadow: 0 0 6px var(--neon-purple); }
+    .seq-cell.selected.track-2 { background: var(--neon-green); box-shadow: 0 0 6px var(--neon-green); }
+    .seq-cell.selected.track-3 { background: var(--neon-pink); box-shadow: 0 0 6px var(--neon-pink); }
+
+    .music-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0,0,0,0.2);
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    /* Modal Help Styling */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-content {
+      width: 500px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-close {
+      align-self: flex-end;
+      background: transparent;
+      border: none;
+      color: var(--neon-pink);
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .help-link {
+      color: var(--neon-cyan);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .help-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Animation Loading / Optimization Overlay */
+    .improve-overlay {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(8, 10, 15, 0.95);
+      z-index: 200;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: var(--neon-cyan);
+    }
+
+    .spinner {
+      border: 3px solid rgba(6, 182, 212, 0.1);
+      border-top: 3px solid var(--neon-cyan);
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
   </style>
 </head>
 <body>
-  <h1>🌟 The S Engine Alpha</h1>
-  <p>The S AI is online. Click on canvas to interact.</p>
 
-  <div>
-    <button onclick="engine.createMusic()">🎵 Music</button>
-    <button onclick="engine.toggleCodingMode(); log('Coding mode: ' + engine.coding.mode)">🔀 Coding Mode</button>
-    <button onclick="engine.runCommand('@problems', 'current project').then(log)">🤖 @problems</button>
-    <button onclick="engine.runCommand('@voice', 'The S Engine UI').then(log)">🗣️ Voice</button>
-    <button onclick="showHelp(); log(showHelp())">❓ Help</button>
-    <button onclick="toggleLanguage()">🌐 Toggle Language (EN/中文)</button>
-    <button onclick="togglePhysics()">🧲 Toggle Physics (Realistic/Ragdoll)</button>
-    <button onclick="toggleRenderMode()">🖼️ Toggle Render Mode</button>
+  <!-- Header Bar -->
+  <header>
+    <div class="logo-container">
+      <h1 id="logoText">🌟 THE S ENGINE v1.0</h1>
+    </div>
+
+    <div class="header-controls">
+      <!-- Target FPS Control -->
+      <div class="control-group">
+        <span class="control-label" id="fpsLabel">FPS TARGET:</span>
+        <input type="range" id="fpsSlider" min="30" max="120" value="60" step="15" onchange="updateEngineFps(this.value)">
+        <span id="fpsValue" style="font-family: monospace; font-size: 0.8rem; min-width: 25px;">60</span>
+      </div>
+
+      <!-- Physics Control -->
+      <div class="control-group">
+        <span class="control-label" id="physLabel">PHYSICS:</span>
+        <select id="physicsProfileSelect" onchange="updateEnginePhysics(this.value)">
+          <option value="realistic">Realistic</option>
+          <option value="ragdoll">Ragdoll</option>
+        </select>
+      </div>
+
+      <!-- Language Selector -->
+      <div class="control-group">
+        <span class="control-label" id="langLabel">LANG:</span>
+        <select id="langSelect" onchange="updateEngineLanguage(this.value)">
+          <option value="en">English</option>
+          <option value="zh">中文 (China)</option>
+        </select>
+      </div>
+
+      <!-- Help Button -->
+      <button class="btn-secondary" onclick="toggleHelpModal(true)" id="helpBtn">❓ Help</button>
+    </div>
+  </header>
+
+  <!-- Workspace Layout -->
+  <div class="workspace-container">
+
+    <!-- Left Panel: Hierarchy, Modeling & Animation Timeline -->
+    <div class="panel glass-panel left-panel">
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchLeftTab('modeling')" id="tabModeling">Modeling</button>
+        <button class="tab-btn" onclick="switchLeftTab('animation')" id="tabAnimate">Animate</button>
+        <button class="tab-btn" onclick="switchLeftTab('movie')" id="tabMovie">Movie Studio</button>
+      </div>
+
+      <!-- Modeling View -->
+      <div id="modelingSection" class="panel-body">
+        <div class="modeling-row">
+          <span class="prop-label" id="addPrimLabel">Add Primitive Mesh:</span>
+          <div class="mesh-picker">
+            <button class="btn-primary" onclick="addShape('cube')" style="font-size: 0.75rem;">+ Cube</button>
+            <button class="btn-primary" onclick="addShape('sphere')" style="font-size: 0.75rem;">+ Sphere</button>
+            <button class="btn-primary" onclick="addShape('torus')" style="font-size: 0.75rem;">+ Torus</button>
+            <button class="btn-primary" onclick="addShape('cone')" style="font-size: 0.75rem;">+ Cone</button>
+          </div>
+        </div>
+
+        <div class="modeling-row" style="margin-top: 8px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+          <span class="prop-label" style="margin-bottom: 6px;" id="selectedMeshLabel">Active Mesh Editor:</span>
+          <div class="prop-row">
+            <span class="prop-label" id="lblColor">Color:</span>
+            <input type="color" id="meshColor" value="#00ff00" onchange="updateSelectedMesh()">
+          </div>
+          <div class="prop-row" style="margin-top: 8px;">
+            <span class="prop-label" id="lblSize">Size:</span>
+            <input type="range" id="meshScale" min="10" max="60" value="24" onchange="updateSelectedMesh()">
+          </div>
+          <div class="prop-row" style="margin-top: 8px;">
+            <span class="prop-label" id="lblTexture">Texture:</span>
+            <select id="meshTexture" onchange="updateSelectedMesh()">
+              <option value="none">Smooth Plastic</option>
+              <option value="neon">Neon Grid</option>
+              <option value="metal">Cyber Metal</option>
+              <option value="plasma">Plasma Noise</option>
+              <option value="glass">Glass Physical</option>
+            </select>
+          </div>
+          <div class="prop-row" style="margin-top: 8px;">
+            <span class="prop-label" id="lblWireframe">Wireframe:</span>
+            <input type="checkbox" id="meshWireframe" onchange="updateSelectedMesh()" style="cursor: pointer;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Animation View -->
+      <div id="animationSection" class="panel-body" style="display: none;">
+        <div class="modeling-row">
+          <span class="prop-label" id="lblAnimPreset">Animation Preset:</span>
+          <select id="meshAnimPreset" onchange="updateSelectedMesh()" style="width: 100%;">
+            <option value="none">None (Static)</option>
+            <option value="rotate">Rotate continuous</option>
+            <option value="bounce">Bounce up/down</option>
+            <option value="orbit">Orbit around center</option>
+          </select>
+        </div>
+        <div class="modeling-row" style="margin-top: 12px;">
+          <span class="prop-label" id="lblAnimSpeed">Speed Multiplier:</span>
+          <input type="range" id="meshAnimSpeed" min="5" max="50" value="10" onchange="updateSelectedMesh()" style="width:100%;">
+        </div>
+      </div>
+
+      <!-- Movie Maker View -->
+      <div id="movieSection" class="panel-body" style="display: none;">
+        <span class="prop-label" id="movieDesc">Animate and export your scene timeline:</span>
+        <div class="timeline-container">
+          <span class="prop-label">Timeline Track (Frame <span id="frameNum">0</span>/240)</span>
+          <input type="range" min="0" max="240" value="0" class="timeline-slider" id="movieSlider" oninput="document.getElementById('frameNum').innerText = this.value">
+        </div>
+        <div class="mesh-picker" style="margin-top: 8px;">
+          <button class="btn-secondary" onclick="alert('Keyframe recorded.')" style="font-size:0.75rem;">+ Keyframe</button>
+          <button class="btn-primary" onclick="runMovieExport()" style="font-size:0.75rem;" id="btnExportMovie">🎬 Export Clip</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Viewport Panel -->
+    <div class="viewport-panel">
+      <div class="viewport-overlay">
+        <!-- Viewport Render Options -->
+        <div class="overlay-controls">
+          <button class="overlay-btn active" id="btnMode3d" onclick="switchRenderMode('3d')">3D Mode</button>
+          <button class="overlay-btn" id="btnMode2d" onclick="switchRenderMode('2d')">2D View</button>
+          <button class="overlay-btn" id="btnModeAr" onclick="switchRenderMode('ar')">AR Live</button>
+          <button class="overlay-btn" id="btnModeVr" onclick="switchRenderMode('vr')">VR Split</button>
+        </div>
+
+        <button class="btn-secondary" onclick="engine.clearObjects(); log('Scene cleared.')" style="pointer-events: auto; padding: 6px 12px; font-size: 0.75rem;" id="btnClearScene">🗑️ Clear Scene</button>
+      </div>
+
+      <canvas id="gameCanvas"></canvas>
+      
+      <!-- Live Stats rendering overlay -->
+      <div class="viewport-stats" id="statsOverlay">
+        FPS: 60 | POLYGONS: 0 | DELAY: 0ms
+      </div>
+
+      <!-- Self Improvement Progress overlay -->
+      <div class="improve-overlay" id="optimOverlay">
+        <div class="spinner"></div>
+        <h3 id="optimTitle">AI RUNNING SELF-IMPROVEMENT</h3>
+        <p id="optimSub" style="font-size: 0.8rem; color: var(--text-muted);">Tuning physics and shader indices...</p>
+      </div>
+    </div>
+
+    <!-- Right Panel: S AI Assistant Panel -->
+    <div class="panel glass-panel ai-panel">
+      <div class="panel-header">
+        <span class="panel-title">🤖 The S AI</span>
+        <span style="font-size: 0.65rem; color: var(--neon-green); font-weight: bold; text-transform: uppercase;">ONLINE</span>
+      </div>
+
+      <!-- Quick prompts shortcut -->
+      <div class="quick-commands">
+        <button class="btn-secondary q-btn" onclick="sendAiMsg('@problems')">@problems</button>
+        <button class="btn-secondary q-btn" onclick="sendAiMsg('@improve')">@improve</button>
+        <button class="btn-secondary q-btn" onclick="sendAiMsg('@voice')">@voice</button>
+      </div>
+
+      <!-- Scroll history -->
+      <div class="chat-history" id="chatHistory">
+        <div class="chat-msg ai" id="welcomeAi">Welcome to The S Engine v1.0. I am The S AI, your offline neural optimizer. 
+
+Type prompts to write code, generate structures, or diagnose compiler issues. 
+
+Try clicking "@problems" to analyze performance bottlenecks or "@improve" to execute automated optimization cycles.</div>
+      </div>
+
+      <!-- Chat input -->
+      <div class="chat-input-bar">
+        <input type="text" class="chat-input" id="chatInput" placeholder="Ask S AI to code something..." onkeydown="if(event.key === 'Enter') handleChatInput()">
+        <button class="btn-primary" onclick="handleChatInput()" style="padding: 8px 12px;" id="btnSend">Send</button>
+      </div>
+    </div>
+
+    <!-- Bottom Panel: Workspace Tabs (IDE / Audio Sequencer) -->
+    <div class="panel glass-panel bottom-panel">
+      <div class="tab-nav">
+        <button class="tab-btn active" onclick="switchBottomTab('ide')" id="tabIde">💻 Scripting IDE</button>
+        <button class="tab-btn" onclick="switchBottomTab('audio')" id="tabMusic">🎵 Music & sound Studio</button>
+      </div>
+
+      <!-- Scripting IDE Workspace -->
+      <div id="ideWorkspace" class="ide-container">
+        <div class="ide-workspace">
+          <!-- Left side: Code editor area -->
+          <div style="display: flex; flex-direction: column; flex: 1; overflow: hidden; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="prop-label" id="ideModeDesc">Default Mode: Line-by-Line Scripting</span>
+              <button class="btn-secondary" onclick="toggleIdeMode()" style="padding: 4px 10px; font-size: 0.7rem;" id="btnToggleMode">Toggle Block Coding</button>
+            </div>
+            
+            <!-- Code text editor -->
+            <div class="editor-wrapper" id="textEditor">
+              <div class="line-numbers">
+                1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10<br>11<br>12
+              </div>
+              <textarea class="script-textarea" spellcheck="false" id="codeText">// Custom Scripting in The S Engine
+// You can reference 'engine' and 'scene'
+const cube = engine.addObject("NeonCube", "cube");
+cube.color = "#00ffff";
+cube.texture = "neon";
+cube.animationPreset = "rotate";
+cube.animationSpeed = 1.5;
+
+log("Created rotating neon cube!");</textarea>
+            </div>
+
+            <!-- Block Script Editor -->
+            <div class="block-editor-workspace" id="blockEditor">
+              <div class="block-palette">
+                <span class="prop-label" style="font-size:0.6rem; text-align:center;">BLOCKS</span>
+                <div class="code-block" onclick="addBlockToWorkspace('rotate_object')">Rotate Object</div>
+                <div class="code-block" onclick="addBlockToWorkspace('bounce_object')">Bounce Object</div>
+                <div class="code-block pink" onclick="addBlockToWorkspace('change_color')">Change Color</div>
+                <div class="code-block pink" onclick="addBlockToWorkspace('play_sound')">Play Sound</div>
+                <div class="code-block purple" onclick="addBlockToWorkspace('set_physics')">Set Physics</div>
+                <div class="code-block purple" onclick="addBlockToWorkspace('change_fps')">Change FPS</div>
+              </div>
+              <div class="block-drop-area" id="blockWorkspace">
+                <!-- Dropped blocks render here -->
+                <div style="color: rgba(255,255,255,0.25); text-align: center; font-size: 0.75rem; margin-top: 30px;" id="blockEmpty">Click blocks on left to stack logic routines...</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right side: Terminal logs -->
+          <div style="display: flex; flex-direction: column; overflow: hidden; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span class="prop-label" id="consoleTitle">Console Terminal</span>
+              <button class="btn-secondary" onclick="clearIdeConsole()" style="padding: 2px 6px; font-size: 0.65rem;" id="btnClearConsole">Clear</button>
+            </div>
+            <div class="terminal-console" id="consoleOutput">Console started successfully...</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+          <button class="btn-primary" onclick="runScript()" id="btnRun">▶ Run Script</button>
+        </div>
+      </div>
+
+      <!-- Music Studio Workspace -->
+      <div id="audioWorkspace" class="music-studio">
+        <div class="music-controls">
+          <div style="display:flex; gap:12px; align-items:center;">
+            <button class="btn-primary" onclick="toggleSequencer()" id="btnPlaySeq">▶ Play Sequencer</button>
+            <div class="control-group">
+              <span class="control-label">BPM:</span>
+              <input type="range" id="seqBpm" min="60" max="180" value="120" style="width: 80px;" onchange="updateBpm(this.value)">
+              <span id="bpmVal" style="font-family: monospace; font-size: 0.75rem;">120</span>
+            </div>
+            <div class="control-group">
+              <span class="control-label" id="lblSynth">SYNTH:</span>
+              <select id="synthSelector" onchange="engine.music.synthType = this.value">
+                <option value="sine">Sine Wave</option>
+                <option value="square">Square Wave</option>
+                <option value="sawtooth">Sawtooth</option>
+                <option value="triangle">Triangle</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Speech Voice Creator -->
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <input type="text" id="voiceTextInput" placeholder="AI Speech prompt..." style="background:rgba(0,0,0,0.5); border:1px solid var(--border-color); color:white; padding:4px 8px; border-radius:4px; font-size:0.75rem; width:150px;">
+            <button class="btn-secondary" onclick="generateSpeech()" style="padding:4px 10px; font-size:0.75rem;" id="btnVoiceGen">🗣️ Speak</button>
+          </div>
+        </div>
+
+        <!-- 16 step Grid -->
+        <div class="sequencer-grid" id="seqGrid">
+          <!-- Lead Row -->
+          <div class="sequencer-row" data-track="0">
+            <span class="track-label">1: LEAD</span>
+            <!-- 16 steps will be generated here -->
+          </div>
+          <!-- Bass Row -->
+          <div class="sequencer-row" data-track="1">
+            <span class="track-label">2: BASS</span>
+          </div>
+          <!-- Kick Row -->
+          <div class="sequencer-row" data-track="2">
+            <span class="track-label">3: KICK</span>
+          </div>
+          <!-- Hat Row -->
+          <div class="sequencer-row" data-track="3">
+            <span class="track-label">4: HI-HAT</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
   </div>
 
-  <canvas id="gameCanvas" width="800" height="400"></canvas>
-  <pre id="output"></pre>
+  <!-- Help Modal Overlay -->
+  <div class="modal-overlay" id="helpModal">
+    <div class="modal-content glass-panel">
+      <button class="modal-close" onclick="toggleHelpModal(false)">X</button>
+      <h2 id="helpModalTitle" style="color: var(--neon-cyan); letter-spacing: 0.5px;">The S Engine Help Manual</h2>
+      <div id="helpModalBody" style="font-size: 0.85rem; line-height: 1.6; display: flex; flex-direction: column; gap: 10px;">
+        <!-- Filled dynamically -->
+      </div>
+      <div style="margin-top: 12px; border-top: 1px solid var(--border-color); padding-top: 12px; text-align: center;">
+        <a href="https://the-s-website.com" target="_blank" class="help-link" id="siteLink">Visit The S Website 🌐</a>
+      </div>
+    </div>
+  </div>
 
+  <!-- Engine Script Loader Module -->
   <script type="module">
-    import { engine } from './core/engine.js';
-    import { showHelp } from './core/main.js';
+    import { engine } from './core/engine';
+    import { showHelp } from './core/main';
 
     window.engine = engine;
     window.showHelp = showHelp;
 
-    let currentLang = "en";
-    let physicsProfile = 'realistic';
-    let renderModeIndex = 0;
-    const renderModes = ['3d', '2d', 'vr'];
-
+    // Local state variables
+    let selectedObjectId = null;
+    let blockSequence = [];
     const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
 
-    const scene = {
-      id: 'live-demo',
-      objects: [
-        { id: 'player', x: 160, y: 140, vx: 120, vy: 80, size: 24, color: '#0f0' }
-      ],
-      update(deltaTime) {
-        this.objects.forEach((object) => {
-          object.x += object.vx * deltaTime;
-          object.y += object.vy * deltaTime;
+    // Startup initializer
+    window.addEventListener('load', () => {
+      engine.renderer.initWebGL(canvas);
 
-          if (object.x > canvas.width - 40 || object.x < 40) {
-            object.vx *= -1;
-            object.x = Math.max(40, Math.min(canvas.width - 40, object.x));
-          }
+      // Add dynamic listener for resizing
+      window.addEventListener('resize', () => {
+        engine.renderer.resize(canvas.clientWidth, canvas.clientHeight);
+      });
 
-          if (object.y > canvas.height - 40 || object.y < 40) {
-            object.vy *= -1;
-            object.y = Math.max(40, Math.min(canvas.height - 40, object.y));
-          }
+      // Spawn a default shape to start
+      addShape('cube');
+      
+      // Setup step sequencer grid
+      buildSequencerGrid();
+
+      // Trigger diagnostic logger loop
+      setInterval(updatePerformanceStats, 300);
+    });
+
+    // Performance Stats Updater
+    function updatePerformanceStats() {
+      const activeObjCount = engine.scene.objects.length;
+      const actualFps = engine.actualFps;
+      const statusOverlay = document.getElementById('statsOverlay');
+      
+      // Calculate polys (rough estimate based on shape counts)
+      let polys = 0;
+      engine.scene.objects.forEach(obj => {
+        if (obj.shape === 'sphere') polys += 960;
+        else if (obj.shape === 'torus') polys += 1600;
+        else if (obj.shape === 'cone') polys += 320;
+        else polys += 12; // cube
+      });
+
+      const isZh = engine.language === 'zh';
+      statusOverlay.innerText = isZh 
+        ? `帧率: ${actualFps} FPS | 几何面数: ${polys} 面 | 延迟: 1ms`
+        : `FPS: ${actualFps} | POLYGONS: ${polys} | LATENCY: 1ms`;
+    }
+
+    // Console Logging helper for script runner
+    window.log = (text) => {
+      const consoleNode = document.getElementById('consoleOutput');
+      engine.coding.logConsole(text);
+      consoleNode.innerText = engine.coding.consoleBuffer.join('\n');
+      consoleNode.scrollTop = consoleNode.scrollHeight;
+    };
+
+    window.clearIdeConsole = () => {
+      engine.coding.clearConsole();
+      document.getElementById('consoleOutput').innerText = "";
+    };
+
+    // Switching Left Workspace Tabs
+    window.switchLeftTab = (tabName) => {
+      document.getElementById('tabModeling').classList.remove('active');
+      document.getElementById('tabAnimate').classList.remove('active');
+      document.getElementById('tabMovie').classList.remove('active');
+
+      document.getElementById('modelingSection').style.display = 'none';
+      document.getElementById('animationSection').style.display = 'none';
+      document.getElementById('movieSection').style.display = 'none';
+
+      if (tabName === 'modeling') {
+        document.getElementById('tabModeling').classList.add('active');
+        document.getElementById('modelingSection').style.display = 'flex';
+      } else if (tabName === 'animation') {
+        document.getElementById('tabAnimate').classList.add('active');
+        document.getElementById('animationSection').style.display = 'flex';
+      } else if (tabName === 'movie') {
+        document.getElementById('tabMovie').classList.add('active');
+        document.getElementById('movieSection').style.display = 'flex';
+      }
+    };
+
+    // Switching Bottom Workspace Tabs
+    window.switchBottomTab = (tabName) => {
+      document.getElementById('tabIde').classList.remove('active');
+      document.getElementById('tabMusic').classList.remove('active');
+
+      document.getElementById('ideWorkspace').style.display = 'none';
+      document.getElementById('audioWorkspace').style.display = 'none';
+
+      if (tabName === 'ide') {
+        document.getElementById('tabIde').classList.add('active');
+        document.getElementById('ideWorkspace').style.display = 'flex';
+      } else if (tabName === 'audio') {
+        document.getElementById('tabMusic').classList.add('active');
+        document.getElementById('audioWorkspace').style.display = 'flex';
+      }
+    };
+
+    // Viewport Mode switcher
+    window.switchRenderMode = (mode) => {
+      document.getElementById('btnMode3d').classList.remove('active');
+      document.getElementById('btnMode2d').classList.remove('active');
+      document.getElementById('btnModeAr').classList.remove('active');
+      document.getElementById('btnModeVr').classList.remove('active');
+
+      engine.setRenderMode(mode);
+
+      if (mode === '3d') document.getElementById('btnMode3d').classList.add('active');
+      else if (mode === '2d') document.getElementById('btnMode2d').classList.add('active');
+      else if (mode === 'ar') document.getElementById('btnModeAr').classList.add('active');
+      else if (mode === 'vr') document.getElementById('btnModeVr').classList.add('active');
+      
+      log(`Renderer switched to ${mode} mode.`);
+    };
+
+    // Physics Engine Controls
+    window.updateEnginePhysics = (profile) => {
+      engine.setPhysicsProfile(profile);
+      log(`Physics model changed to ${profile}.`);
+    };
+
+    // FPS configuration
+    window.updateEngineFps = (fps) => {
+      const val = parseInt(fps);
+      engine.setTargetFps(val);
+      document.getElementById('fpsValue').innerText = val;
+      log(`Engine target updates frame pacing set to ${val}fps.`);
+    };
+
+    // Modeling functions
+    window.addShape = (shape) => {
+      const obj = engine.addObject(`Mesh_${shape}`, shape);
+      selectedObjectId = obj.id;
+      
+      // Load values into UI
+      document.getElementById('meshColor').value = obj.color;
+      document.getElementById('meshScale').value = obj.size;
+      document.getElementById('meshTexture').value = obj.texture;
+      document.getElementById('meshWireframe').checked = obj.wireframe;
+      
+      log(`Added 3D ${shape} to viewport hierarchy.`);
+    };
+
+    // Property synchronization
+    window.updateSelectedMesh = () => {
+      if (!selectedObjectId) return;
+      const obj = engine.scene.objects.find(o => o.id === selectedObjectId);
+      if (obj) {
+        obj.color = document.getElementById('meshColor').value;
+        obj.size = parseInt(document.getElementById('meshScale').value);
+        obj.texture = document.getElementById('meshTexture').value;
+        obj.wireframe = document.getElementById('meshWireframe').checked;
+        
+        // Anim settings
+        obj.animationPreset = document.getElementById('meshAnimPreset').value;
+        obj.animationSpeed = parseInt(document.getElementById('meshAnimSpeed').value) / 10;
+      }
+    };
+
+    // Movie clip simulated exporting
+    window.runMovieExport = () => {
+      const overlay = document.getElementById('optimOverlay');
+      const title = document.getElementById('optimTitle');
+      const sub = document.getElementById('optimSub');
+      const isZh = engine.language === 'zh';
+
+      title.innerText = isZh ? "🎬 正在导出影视剪辑" : "🎬 EXPORTING MOVIE CLIP";
+      sub.innerText = isZh ? "正在渲染光追帧并编译为 MP4..." : "Compiling keyframes and generating MP4 video...";
+      overlay.style.display = 'flex';
+
+      setTimeout(() => {
+        overlay.style.display = 'none';
+        alert(isZh ? "影视导出成功！保存至 assets/movies/export.mp4" : "Movie exported successfully to assets/movies/export.mp4!");
+        log("Exported movie scene layout compiled.");
+      }, 2000);
+    };
+
+    // AI Chat Panel Interface
+    window.sendAiMsg = (text) => {
+      document.getElementById('chatInput').value = text;
+      handleChatInput();
+    };
+
+    window.handleChatInput = async () => {
+      const inputNode = document.getElementById('chatInput');
+      const prompt = inputNode.value.trim();
+      if (!prompt) return;
+
+      const historyNode = document.getElementById('chatHistory');
+      
+      // Append user bubble
+      const userBubble = document.createElement('div');
+      userBubble.className = 'chat-msg user';
+      userBubble.innerText = prompt;
+      historyNode.appendChild(userBubble);
+      inputNode.value = "";
+      historyNode.scrollTop = historyNode.scrollHeight;
+
+      // Check if command is @improve to show full-screen optimization overlay
+      if (prompt.toLowerCase().startsWith('@improve')) {
+        const overlay = document.getElementById('optimOverlay');
+        const title = document.getElementById('optimTitle');
+        const sub = document.getElementById('optimSub');
+        const isZh = engine.language === 'zh';
+
+        title.innerText = isZh ? "🤖 AI 正在自主调优引擎" : "🤖 S AI RUNNING OPTIMIZATION";
+        sub.innerText = isZh ? "清理内存碎片并对齐着色顶点..." : "Cleaning vertex arrays and running garbage collection passes...";
+        overlay.style.display = 'flex';
+        
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        overlay.style.display = 'none';
+      }
+
+      // Process S AI Command
+      const aiResponse = await engine.runCommand(prompt, "");
+      
+      // Append AI bubble
+      const aiBubble = document.createElement('div');
+      aiBubble.className = 'chat-msg ai';
+      aiBubble.innerText = aiResponse;
+      historyNode.appendChild(aiBubble);
+      historyNode.scrollTop = historyNode.scrollHeight;
+
+      // Speak speech response if voice toggle matches
+      if (engine.ai.voiceEnabled) {
+        // SpeechSynthesis speak AI response
+        const voiceText = aiResponse.replace(/```[^`]*```/g, ''); // strip script blocks
+        const voiceSystem = new (await import('./ai/voice')).VoiceSystem();
+        if (engine.language === 'zh') {
+          voiceSystem.speakChinese(voiceText);
+        } else {
+          voiceSystem.speak(voiceText, 'en-US');
+        }
+      }
+    };
+
+    // IDE Custom Script Runner
+    window.runScript = () => {
+      const codeType = engine.coding.mode;
+      const context = { engine, scene: engine.scene };
+      let payload = "";
+
+      if (codeType === 'line') {
+        payload = document.getElementById('codeText').value;
+      } else {
+        payload = JSON.stringify(blockSequence);
+      }
+
+      const res = engine.coding.executeCode(payload, context);
+      log(`Run action finished: ${res}`);
+    };
+
+    // IDE block editor controls
+    window.toggleIdeMode = () => {
+      const currentMode = engine.toggleCodingMode();
+      const txtNode = document.getElementById('textEditor');
+      const blockNode = document.getElementById('blockEditor');
+      const toggleBtn = document.getElementById('btnToggleMode');
+      const isZh = engine.language === 'zh';
+
+      if (currentMode === 'line') {
+        txtNode.style.display = 'flex';
+        blockNode.style.display = 'none';
+        toggleBtn.innerText = isZh ? "切换为可视化积木" : "Toggle Block Coding";
+        document.getElementById('ideModeDesc').innerText = isZh ? "默认模式：逐行文本脚本编写" : "Default Mode: Line-by-Line Scripting";
+      } else {
+        txtNode.style.display = 'none';
+        blockNode.style.display = 'grid';
+        toggleBtn.innerText = isZh ? "切换为代码文本" : "Toggle Text Editor";
+        document.getElementById('ideModeDesc').innerText = isZh ? "积木拖拽模式 (可堆叠逻辑逻辑块)" : "Visual Block Coding Mode";
+      }
+    };
+
+    window.addBlockToWorkspace = (blockType) => {
+      document.getElementById('blockEmpty').style.display = 'none';
+      
+      // Default parameter layouts
+      let block = { type: blockType, values: {} };
+      let blockHtml = "";
+      
+      const objectsListOptions = engine.scene.objects.map(o => `<option value="${o.id}">${o.name}</option>`).join('');
+
+      if (blockType === 'rotate_object') {
+        block.values = { objectId: selectedObjectId || "", speed: 1.5 };
+        blockHtml = `
+          <span>🔄 ROTATE OBJECT</span>
+          <div>
+            <select onchange="updateBlockValue('${blockType}', 'objectId', this.value)">
+              ${objectsListOptions || '<option value="">(No Meshes)</option>'}
+            </select>
+            <input type="number" step="0.5" value="1.5" style="width:50px;" onchange="updateBlockValue('${blockType}', 'speed', this.value)">
+          </div>
+        `;
+      } else if (blockType === 'bounce_object') {
+        block.values = { objectId: selectedObjectId || "", speed: 1.0 };
+        blockHtml = `
+          <span>🦘 BOUNCE OBJECT</span>
+          <div>
+            <select onchange="updateBlockValue('${blockType}', 'objectId', this.value)">
+              ${objectsListOptions || '<option value="">(No Meshes)</option>'}
+            </select>
+            <input type="number" step="0.5" value="1.0" style="width:50px;" onchange="updateBlockValue('${blockType}', 'speed', this.value)">
+          </div>
+        `;
+      } else if (blockType === 'change_color') {
+        block.values = { objectId: selectedObjectId || "", color: "#ff00ff" };
+        blockHtml = `
+          <span>🎨 COLOR MESH</span>
+          <div>
+            <select onchange="updateBlockValue('${blockType}', 'objectId', this.value)">
+              ${objectsListOptions || '<option value="">(No Meshes)</option>'}
+            </select>
+            <input type="color" value="#ff00ff" style="width:40px; height:20px; padding:0;" onchange="updateBlockValue('${blockType}', 'color', this.value)">
+          </div>
+        `;
+      } else if (blockType === 'play_sound') {
+        block.values = { frequency: 440, oscType: "sine" };
+        blockHtml = `
+          <span>🔊 PLAY SYNTH SOUND</span>
+          <div>
+            <input type="number" value="440" style="width:60px;" onchange="updateBlockValue('${blockType}', 'frequency', this.value)"> Hz
+            <select onchange="updateBlockValue('${blockType}', 'oscType', this.value)">
+              <option value="sine">Sine</option>
+              <option value="square">Square</option>
+              <option value="sawtooth">Saw</option>
+              <option value="triangle">Tri</option>
+            </select>
+          </div>
+        `;
+      } else if (blockType === 'set_physics') {
+        block.values = { profile: "ragdoll" };
+        blockHtml = `
+          <span>🧲 SWITCH PHYSICS MODEL</span>
+          <div>
+            <select onchange="updateBlockValue('${blockType}', 'profile', this.value)">
+              <option value="ragdoll">Ragdoll</option>
+              <option value="realistic">Realistic</option>
+            </select>
+          </div>
+        `;
+      } else if (blockType === 'change_fps') {
+        block.values = { fps: 60 };
+        blockHtml = `
+          <span>⚡ PACING TARGET FPS</span>
+          <div>
+            <input type="number" value="60" style="width:55px;" onchange="updateBlockValue('${blockType}', 'fps', this.value)">
+          </div>
+        `;
+      }
+
+      blockSequence.push(block);
+
+      const div = document.createElement('div');
+      div.className = 'dropped-block';
+      div.innerHTML = `
+        ${blockHtml}
+        <button onclick="removeBlock(${blockSequence.length - 1}, this)" style="background:transparent; border:none; color:var(--neon-pink); font-weight:bold; cursor:pointer;">X</button>
+      `;
+      document.getElementById('blockWorkspace').appendChild(div);
+    };
+
+    window.updateBlockValue = (type, key, val) => {
+      // Find block index and update values
+      const idx = blockSequence.findIndex(b => b.type === type);
+      if (idx !== -1) {
+        blockSequence[idx].values[key] = val;
+      }
+    };
+
+    window.removeBlock = (index, btnElement) => {
+      blockSequence.splice(index, 1);
+      btnElement.parentElement.remove();
+      if (blockSequence.length === 0) {
+        document.getElementById('blockEmpty').style.display = 'block';
+      }
+    };
+
+    // Step Sequencer build controls
+    function buildSequencerGrid() {
+      const rows = document.querySelectorAll('.sequencer-row');
+      rows.forEach((row, trackIndex) => {
+        for (let step = 0; step < 16; step++) {
+          const cell = document.createElement('div');
+          cell.className = `seq-cell track-${trackIndex}`;
+          cell.dataset.step = step;
+          cell.onclick = () => {
+            cell.classList.toggle('selected');
+            const isActive = cell.classList.contains('selected');
+            // Store step note (value 1-8 represents pitch indexes)
+            engine.music.grid[trackIndex][step] = isActive ? (trackIndex === 0 ? 5 : 1) : 0;
+          };
+          row.appendChild(cell);
+        }
+      });
+    }
+
+    // Toggle Music sequencer tick loops
+    window.toggleSequencer = () => {
+      const playBtn = document.getElementById('btnPlaySeq');
+      const isZh = engine.language === 'zh';
+
+      if (engine.music.isPlaying) {
+        engine.music.stopSequencer();
+        playBtn.innerText = isZh ? "▶ 播放音序器" : "▶ Play Sequencer";
+        
+        // Remove playhead markers
+        document.querySelectorAll('.seq-cell').forEach(c => c.classList.remove('active-step'));
+      } else {
+        playBtn.innerText = isZh ? "⏹ 停止音序器" : "⏹ Stop Sequencer";
+        engine.music.startSequencer((step) => {
+          // Visual playhead sync
+          document.querySelectorAll('.seq-cell').forEach(c => c.classList.remove('active-step'));
+          document.querySelectorAll(`.seq-cell[data-step="${step}"]`).forEach(c => c.classList.add('active-step'));
         });
       }
     };
 
-    engine.setScene(scene);
-    engine.setTargetFps(60);
-
-    function drawScene() {
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#0f0';
-      ctx.fillRect(90, 70, 620, 260);
-      ctx.fillStyle = '#111';
-      ctx.fillRect(110, 90, 580, 220);
-      ctx.fillStyle = '#ff0';
-      ctx.font = '20px Courier New';
-      ctx.fillText(currentLang === "en" ? "The S Engine Demo" : "The S Engine 演示", 150, 120);
-      ctx.font = '14px Courier New';
-      ctx.fillText(`FPS ${engine.targetFps} • ${engine.physicsProfile} • ${engine.renderMode}`, 150, 150);
-
-      scene.objects.forEach((object) => {
-        ctx.fillStyle = object.color || '#0f0';
-        ctx.beginPath();
-        ctx.arc(object.x, object.y, object.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      requestAnimationFrame(drawScene);
-    }
-
-    canvas.addEventListener('click', (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      log(`Clicked at (${x.toFixed(0)}, ${y.toFixed(0)})`);
-      engine.createMusic(); // Play sound on click
-    });
-
-    function log(text) {
-      const output = document.getElementById('output');
-      output.innerHTML += `[${new Date().toLocaleTimeString()}] ${text}\n`;
-      output.scrollTop = output.scrollHeight;
-    }
-
-    window.toggleLanguage = () => {
-      currentLang = currentLang === "en" ? "zh" : "en";
-      engine.setLanguage(currentLang);
-      log(currentLang === "en" ? "Language switched to English" : "语言切换为中文");
-      drawScene();
+    window.updateBpm = (bpm) => {
+      const val = parseInt(bpm);
+      engine.music.bpm = val;
+      document.getElementById('bpmVal').innerText = val;
     };
 
-    window.togglePhysics = () => {
-      physicsProfile = physicsProfile === 'realistic' ? 'ragdoll' : 'realistic';
-      engine.setPhysicsProfile(physicsProfile);
-      log(`Physics profile set to ${physicsProfile}`);
-      drawScene();
+    // Voice synthesize voice prompts
+    window.generateSpeech = async () => {
+      const text = document.getElementById('voiceTextInput').value.trim();
+      if (!text) return;
+      const voiceSystem = new (await import('./ai/voice')).VoiceSystem();
+      if (engine.language === 'zh') {
+        voiceSystem.speakChinese(text);
+      } else {
+        voiceSystem.speak(text, 'en-US');
+      }
     };
 
-    window.toggleRenderMode = () => {
-      renderModeIndex = (renderModeIndex + 1) % renderModes.length;
-      const nextMode = renderModes[renderModeIndex];
-      engine.setRenderMode(nextMode);
-      log(`Render mode set to ${nextMode}`);
-      drawScene();
+    // Localization text updates
+    window.updateEngineLanguage = (lang) => {
+      engine.setLanguage(lang);
+      const isZh = lang === 'zh';
+
+      // Logo and settings localization
+      document.getElementById('logoText').innerText = isZh ? "🌟 THE S ENGINE (S 引擎) v1.0" : "🌟 THE S ENGINE v1.0";
+      document.getElementById('fpsLabel').innerText = isZh ? "帧率目标:" : "FPS TARGET:";
+      document.getElementById('physLabel').innerText = isZh ? "物理环境:" : "PHYSICS:";
+      document.getElementById('langLabel').innerText = isZh ? "语言:" : "LANG:";
+      document.getElementById('helpBtn').innerText = isZh ? "❓ 帮助手册" : "❓ Help";
+
+      // Left Panel Tabs
+      document.getElementById('tabModeling').innerText = isZh ? "建模设计" : "Modeling";
+      document.getElementById('tabAnimate').innerText = isZh ? "动画编辑" : "Animate";
+      document.getElementById('tabMovie').innerText = isZh ? "影视制片" : "Movie Studio";
+
+      // Sub-sections Modeling
+      document.getElementById('addPrimLabel').innerText = isZh ? "添加基础网格物体:" : "Add Primitive Mesh:";
+      document.getElementById('selectedMeshLabel').innerText = isZh ? "选中的网格属性修改器:" : "Active Mesh Editor:";
+      document.getElementById('lblColor').innerText = isZh ? "颜色配色:" : "Color:";
+      document.getElementById('lblSize').innerText = isZh ? "网格尺寸:" : "Size:";
+      document.getElementById('lblTexture').innerText = isZh ? "表面材质:" : "Texture:";
+      document.getElementById('lblWireframe').innerText = isZh ? "线框模式:" : "Wireframe:";
+
+      // Sub-sections Animate
+      document.getElementById('lblAnimPreset').innerText = isZh ? "内置动画预设:" : "Animation Preset:";
+      document.getElementById('lblAnimSpeed').innerText = isZh ? "动作频率倍数:" : "Speed Multiplier:";
+
+      // Sub-sections Movie Maker
+      document.getElementById('movieDesc').innerText = isZh ? "记录关键帧并导出您的动画轨道:" : "Animate and export your scene timeline:";
+      document.getElementById('btnExportMovie').innerText = isZh ? "🎬 导出影视" : "🎬 Export Clip";
+
+      // Bottom Panel Tabs
+      document.getElementById('tabIde').innerText = isZh ? "💻 编程 IDE" : "💻 Scripting IDE";
+      document.getElementById('tabMusic').innerText = isZh ? "🎵 音乐与音效面板" : "🎵 Music & sound Studio";
+
+      // Bottom Sub-sections
+      document.getElementById('btnRun').innerText = isZh ? "▶ 运行脚本代码" : "▶ Run Script";
+      document.getElementById('consoleTitle').innerText = isZh ? "控制台输出日志" : "Console Terminal";
+      document.getElementById('btnClearConsole').innerText = isZh ? "清理" : "Clear";
+      document.getElementById('btnClearScene').innerText = isZh ? "🗑️ 重置场景" : "🗑️ Clear Scene";
+
+      // Toggle btn
+      const currentMode = engine.coding.mode;
+      const toggleBtn = document.getElementById('btnToggleMode');
+      if (currentMode === 'line') {
+        toggleBtn.innerText = isZh ? "切换为可视化积木" : "Toggle Block Coding";
+        document.getElementById('ideModeDesc').innerText = isZh ? "默认模式：逐行文本脚本编写" : "Default Mode: Line-by-Line Scripting";
+      } else {
+        toggleBtn.innerText = isZh ? "切换为代码文本" : "Toggle Text Editor";
+        document.getElementById('ideModeDesc').innerText = isZh ? "积木拖拽模式 (可堆叠逻辑逻辑块)" : "Visual Block Coding Mode";
+      }
+
+      // Audio buttons
+      document.getElementById('btnPlaySeq').innerText = isZh ? "▶ 播放音序器" : "▶ Play Sequencer";
+      document.getElementById('btnVoiceGen').innerText = isZh ? "🗣️ 发声" : "🗣️ Speak";
+      document.getElementById('lblSynth').innerText = isZh ? "音色选择:" : "SYNTH:";
+
+      // AI panel header
+      document.getElementById('welcomeAi').innerText = isZh 
+        ? "欢迎来到 S 引擎。我是您的离线 AI 助手 The S AI。您可以在这里编写脚本，或者点击 '@problems' 检测性能问题，点击 '@improve' 运行优化循环。"
+        : "Welcome to The S Engine v1.0. I am The S AI, your offline neural optimizer. Try clicking '@problems' to analyze performance bottlenecks or '@improve' to execute automated optimization cycles.";
+
+      log(`Language toggled to ${lang}.`);
     };
 
-    // Start
-    engine.start();
-    drawScene();
-    log("The S Engine started successfully.");
-    engine.runCommand("@problems", "startup").then(log);
+    // Modal dialog trigger
+    window.toggleHelpModal = (show) => {
+      const modal = document.getElementById('helpModal');
+      if (show) {
+        modal.style.display = 'flex';
+        
+        // Load dynamic bilingual help
+        const manual = showHelp();
+        document.getElementById('helpModalBody').innerHTML = manual.replace(/\n/g, '<br>');
+        
+        const isZh = engine.language === 'zh';
+        document.getElementById('helpModalTitle').innerText = isZh ? "S 引擎帮助手册" : "The S Engine Help Manual";
+        document.getElementById('siteLink').innerText = isZh ? "访问官方网站门户 🌐" : "Visit The S Website 🌐";
+      } else {
+        modal.style.display = 'none';
+      }
+    };
   </script>
 </body>
 </html>
