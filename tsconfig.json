@@ -1,21 +1,21 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "ES2022",
     "module": "ESNext",
-    "lib": ["ESNext", "DOM"],
+    "lib": ["ES2022", "DOM"],
     "outDir": "./dist",
-    "rootDir": "./src",
+    "rootDir": ".",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "jsx": "react-jsx",
-    "moduleResolution": "node"
+    "moduleResolution": "bundler",
+    "ignoreDeprecations": "6.0"
   },
-  "include": ["src"],
+  "include": ["core", "ai", "audio", "coding", "rendering", "ui", "tests", "index.ts"],
   "exclude": [
-    "node_modules", 
-    "dist", 
-    "src/graphics/PostProcessing.ts"
+    "node_modules",
+    "dist"
   ]
 }

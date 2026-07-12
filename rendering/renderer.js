@@ -9,8 +9,14 @@ export class S_Renderer {
   }
 
   renderScene(scene, camera) {
-    // Placeholder for Three.js or Babylon.js integration
-    console.log(`Rendering ${this.mode} scene...`);
+    if (!scene) {
+      return;
+    }
+
+    const objectCount = Array.isArray(scene.objects) ? scene.objects.length : 0;
+    if (typeof process === 'undefined' || !process.env.TEST_MODE) {
+      console.log(`Rendering ${this.mode} scene with ${objectCount} object(s)...`);
+    }
   }
 
   enterAR() {

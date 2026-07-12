@@ -45,16 +45,53 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
+    const scene = {
+      id: 'live-demo',
+      objects: [
+        { id: 'player', x: 160, y: 140, vx: 120, vy: 80, size: 24, color: '#0f0' }
+      ],
+      update(deltaTime) {
+        this.objects.forEach((object) => {
+          object.x += object.vx * deltaTime;
+          object.y += object.vy * deltaTime;
+
+          if (object.x > canvas.width - 40 || object.x < 40) {
+            object.vx *= -1;
+            object.x = Math.max(40, Math.min(canvas.width - 40, object.x));
+          }
+
+          if (object.y > canvas.height - 40 || object.y < 40) {
+            object.vy *= -1;
+            object.y = Math.max(40, Math.min(canvas.height - 40, object.y));
+          }
+        });
+      }
+    };
+
+    engine.setScene(scene);
+    engine.setTargetFps(60);
+
     function drawScene() {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#0f0';
-      ctx.fillRect(150, 100, 300, 200);
+      ctx.fillRect(90, 70, 620, 260);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(110, 90, 580, 220);
       ctx.fillStyle = '#ff0';
       ctx.font = '20px Courier New';
-      ctx.fillText(currentLang === "en" ? "Interactive Demo Scene" : "交互演示场景", 175, 215);
+      ctx.fillText(currentLang === "en" ? "The S Engine Demo" : "The S Engine 演示", 150, 120);
       ctx.font = '14px Courier New';
-      ctx.fillText(`FPS ${engine.targetFps} • ${engine.physicsProfile} • ${engine.renderMode}`, 175, 245);
+      ctx.fillText(`FPS ${engine.targetFps} • ${engine.physicsProfile} • ${engine.renderMode}`, 150, 150);
+
+      scene.objects.forEach((object) => {
+        ctx.fillStyle = object.color || '#0f0';
+        ctx.beginPath();
+        ctx.arc(object.x, object.y, object.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      requestAnimationFrame(drawScene);
     }
 
     canvas.addEventListener('click', (e) => {
@@ -94,6 +131,7 @@
     };
 
     // Start
+    engine.start();
     drawScene();
     log("The S Engine started successfully.");
     engine.runCommand("@problems", "startup").then(log);
