@@ -5,6 +5,7 @@ import { PhysicsEngine } from './physics';
 import { S_Renderer } from '../rendering/renderer';
 import { Scene } from './scene';
 import { GameObject } from './GameObject';
+import { TEMPLATE_ACCELERATORS, TemplateAccelerator } from './template-accelerators';
 
 export class S_Engine {
   ai: S_AI;
@@ -28,6 +29,9 @@ export class S_Engine {
   actualFps: number;
   fpsTimer: number;
 
+  accelerators: TemplateAccelerator[];
+  activeTemplate: string;
+
   constructor() {
     this.ai = new S_AI();
     this.music = new MusicGenerator();
@@ -48,6 +52,8 @@ export class S_Engine {
     this.fpsCounter = 0;
     this.actualFps = 60;
     this.fpsTimer = 0;
+    this.accelerators = TEMPLATE_ACCELERATORS;
+    this.activeTemplate = 'BaseProject_3D';
   }
 
   setScene(scene: Scene) {
@@ -143,6 +149,18 @@ export class S_Engine {
     return this.renderMode;
   }
 
+  async enterAR(): Promise<boolean> {
+    const supported = await this.renderer.enterAR();
+    this.renderMode = 'ar';
+    return supported;
+  }
+
+  async enterVR(): Promise<boolean> {
+    const supported = await this.renderer.enterVR();
+    this.renderMode = 'vr';
+    return supported;
+  }
+
   setTargetFps(fps: number): number {
     this.targetFps = fps;
     return this.targetFps;
@@ -166,6 +184,67 @@ export class S_Engine {
 
   clearObjects() {
     this.scene.objects = [];
+  }
+
+  createVRScene(): Scene {
+    const vrScene = new Scene('vr-arena');
+    this.scene = vrScene;
+
+    const floor = new GameObject('VR_Floor', 'cube');
+    floor.transform.setPosition(0, -4, 0);
+    floor.transform.setScale(14, 1, 14);
+    floor.color = '#0ea5e9';
+    floor.texture = 'metal';
+    floor.size = 28;
+    vrScene.addObject(floor);
+
+    const playerAnchor = new GameObject('VR_Player', 'sphere');
+    playerAnchor.transform.setPosition(0, 0, 0);
+    playerAnchor.transform.setScale(1.2, 1.2, 1.2);
+    playerAnchor.color = '#a855f7';
+    playerAnchor.texture = 'plasma';
+    playerAnchor.size = 18;
+    vrScene.addObject(playerAnchor);
+
+    const leftGoal = new GameObject('VR_Left_Goal', 'cone');
+    leftGoal.transform.setPosition(-4, 0, -4);
+    leftGoal.transform.setScale(1.2, 1.8, 1.2);
+    leftGoal.color = '#10b981';
+    leftGoal.texture = 'glass';
+    leftGoal.size = 18;
+    vrScene.addObject(leftGoal);
+
+    const rightGoal = new GameObject('VR_Right_Goal', 'cone');
+    rightGoal.transform.setPosition(4, 0, -4);
+    rightGoal.transform.setScale(1.2, 1.8, 1.2);
+    rightGoal.color = '#f59e0b';
+    rightGoal.texture = 'neon';
+    rightGoal.size = 18;
+    vrScene.addObject(rightGoal);
+
+    this.setRenderMode('vr');
+    return vrScene;
+  }
+
+  getAccelerators(): TemplateAccelerator[] {
+    return [...this.accelerators];
+  }
+
+  setTemplateAccelerator(name: string): string {
+    const match = this.accelerators.find(item => item.name === name);
+    if (match) {
+      this.activeTemplate = match.name;
+      if (match.defaultMode) {
+        this.setRenderMode(match.defaultMode);
+      }
+      return this.activeTemplate;
+    }
+    this.activeTemplate = name;
+    return this.activeTemplate;
+  }
+
+  getActiveTemplate(): string {
+    return this.activeTemplate;
   }
 }
 

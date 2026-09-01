@@ -9,6 +9,11 @@ export function startS_Engine() {
 
 export function showHelp(): string {
   const isZh = engine.language === 'zh';
+  const activeTemplate = engine.getActiveTemplate();
+  const acceleratorList = engine.getAccelerators()
+    .map((item) => `- ${item.name} (${item.category}) :: ${item.purpose}`)
+    .join('\n');
+
   if (isZh) {
     return `
 === The S Engine 帮助菜单 ===
@@ -18,6 +23,9 @@ export function showHelp(): string {
 - 在底部的 Music Studio，构建您的 16 步进音乐旋律，或点击 Pitch 触发单音。
 - 改变重力状态：在顶部切换 Realistic (传统重力) 与 Ragdoll (玩偶软绳连结)。
 - 支持多国语言：在顶部一键切换 英文 (EN) 与 中文 (ZH) 界面。
+- 当前激活模板：${activeTemplate}
+- 复用加速器：
+${acceleratorList}
 - 帮助链接：访问官方文档门户网站 [The S Website](https://the-s-website.com)。
 `;
   }
@@ -29,6 +37,9 @@ export function showHelp(): string {
 - In the Music Studio, use the 16-step grid sequencer to construct synth rhythms.
 - Toggle physical profiles in the header bar: Realistic (standard gravity) vs. Ragdoll (joint chains).
 - Toggle workspace languages between English (EN) and Chinese (ZH).
+- Active accelerator template: ${activeTemplate}
+- Reuse accelerators:
+${acceleratorList}
 - Help Portal: Visit the official documentation site at [The S Website](https://the-s-website.com).
 `;
 }

@@ -10,15 +10,21 @@ export class S_Renderer {
   // Three.js Core
   threeScene: THREE.Scene;
   threeCamera: THREE.PerspectiveCamera;
+  leftEyeCamera: THREE.PerspectiveCamera | null;
+  rightEyeCamera: THREE.PerspectiveCamera | null;
   threeRenderer: THREE.WebGLRenderer | null;
   meshMap: Map<string, THREE.Mesh>;
   gridHelper: THREE.GridHelper | null;
   lights: THREE.Light[];
+  vrIPD: number;
   
   // WebRTC camera stream for AR
   videoElement: HTMLVideoElement | null;
   videoTexture: THREE.VideoTexture | null;
   arBackgroundMesh: THREE.Mesh | null;
+  // WebXR session and controllers
+  xrSession: XRSession | null;
+  xrControllers: Map<string, { grip?: THREE.Object3D, targetRay?: THREE.Object3D }>; 
 
   constructor() {
     this.mode = '3d';
@@ -31,6 +37,11 @@ export class S_Renderer {
     this.videoTexture = null;
     this.arBackgroundMesh = null;
     this.threeRenderer = null;
+    this.leftEyeCamera = null;
+    this.rightEyeCamera = null;
+    this.vrIPD = 0.064;
+    this.xrSession = null;
+    this.xrControllers = new Map();
 
     // Initialize Three.js objects
     this.threeScene = new THREE.Scene();
@@ -80,6 +91,15 @@ export class S_Renderer {
     this.resize(canvas.clientWidth, canvas.clientHeight);
   }
 
+  private ensureVRRig() {
+    if (!this.leftEyeCamera || !this.rightEyeCamera) {
+      this.leftEyeCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+      this.rightEyeCamera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+      this.leftEyeCamera.position.set(-this.vrIPD / 2, 0, 0);
+      this.rightEyeCamera.position.set(this.vrIPD / 2, 0, 0);
+    }
+  }
+
   setMode(newMode: string) {
     this.mode = newMode;
     console.log(`[Renderer] Switched mode to: ${newMode}`);
@@ -103,7 +123,7 @@ export class S_Renderer {
       if (this.gridHelper) this.gridHelper.visible = false;
       this.startARVideo();
     } else if (newMode === 'vr') {
-      // Split stereo view setting
+      this.ensureVRRig();
       this.threeCamera.position.set(0, 1.5, 5);
       this.threeCamera.lookAt(0, 0, 0);
       if (this.gridHelper) this.gridHelper.visible = true;
@@ -331,27 +351,38 @@ export class S_Renderer {
 
     // Render WebGL view
     if (this.mode === 'vr') {
-      // Split Screen Stereo Render
+      this.ensureVRRig();
+
       const w = this.canvas.width;
       const h = this.canvas.height;
+      const basePosition = this.threeCamera.position.clone();
+      const baseQuaternion = this.threeCamera.quaternion.clone();
+
+      if (this.leftEyeCamera && this.rightEyeCamera) {
+        this.leftEyeCamera.position.copy(basePosition);
+        this.leftEyeCamera.position.x -= this.vrIPD / 2;
+        this.leftEyeCamera.quaternion.copy(baseQuaternion);
+        this.leftEyeCamera.aspect = w / h;
+        this.leftEyeCamera.updateProjectionMatrix();
+
+        this.rightEyeCamera.position.copy(basePosition);
+        this.rightEyeCamera.position.x += this.vrIPD / 2;
+        this.rightEyeCamera.quaternion.copy(baseQuaternion);
+        this.rightEyeCamera.aspect = w / h;
+        this.rightEyeCamera.updateProjectionMatrix();
+      }
+
+      this.threeRenderer.setScissorTest(true);
 
       // Left Eye
       this.threeRenderer.setViewport(0, 0, w / 2, h);
       this.threeRenderer.setScissor(0, 0, w / 2, h);
-      this.threeRenderer.setScissorTest(true);
-      
-      this.threeCamera.position.x -= 0.15; // Interpupillary offset
-      this.threeRenderer.render(this.threeScene, this.threeCamera);
+      this.threeRenderer.render(this.threeScene, this.leftEyeCamera ?? this.threeCamera);
 
       // Right Eye
       this.threeRenderer.setViewport(w / 2, 0, w / 2, h);
       this.threeRenderer.setScissor(w / 2, 0, w / 2, h);
-      this.threeRenderer.setScissorTest(true);
-
-      this.threeCamera.position.x += 0.3; // Offset right
-      this.threeRenderer.render(this.threeScene, this.threeCamera);
-      
-      this.threeCamera.position.x -= 0.15; // Reset camera
+      this.threeRenderer.render(this.threeScene, this.rightEyeCamera ?? this.threeCamera);
     } else {
       // Single fullscreen view
       this.threeRenderer.setViewport(0, 0, this.canvas.width, this.canvas.height);
@@ -360,11 +391,89 @@ export class S_Renderer {
     }
   }
 
-  enterAR() {
+  async enterAR(): Promise<boolean> {
     this.setMode('ar');
+    return typeof navigator !== 'undefined' && !!(navigator as Navigator & { xr?: { isSessionSupported?: (mode: string) => Promise<boolean>; requestSession?: (mode: string, options?: unknown) => Promise<unknown> } }).xr;
   }
 
-  enterVR() {
+  async enterVR(): Promise<boolean> {
     this.setMode('vr');
+    const xr = typeof navigator !== 'undefined'
+      ? (navigator as Navigator & { xr?: { isSessionSupported?: (mode: string) => Promise<boolean>; requestSession?: (mode: string, options?: unknown) => Promise<unknown> } }).xr
+      : undefined;
+
+    if (!xr || typeof xr.isSessionSupported !== 'function') {
+      return false;
+    }
+
+    try {
+      const supported = await xr.isSessionSupported('immersive-vr');
+      if (!supported) return false;
+      if (typeof xr.requestSession === 'function') {
+        const session = await xr.requestSession('immersive-vr', {
+          optionalFeatures: ['local-floor', 'hand-tracking', 'layers']
+        }) as XRSession;
+
+        // Attach XR session to renderer for controller handling
+        this.xrSession = session;
+
+        // Provide a basic animation loop for XR (keeps Three renderer in sync)
+        session.requestAnimationFrame((time, frame) => {
+          // We don't control full XR frame loop here; main app will still render per RAF
+        });
+
+        // Listen for input sources change
+        session.addEventListener('inputsourceschange', (ev: XRInputSourceChangeEvent) => {
+          // Remove lost sources
+          ev.removed.forEach(s => {
+            if (s && s.handedness) this.xrControllers.delete(s.handedness);
+          });
+
+          // Add new sources
+          ev.added.forEach(s => {
+            const grip = new THREE.Object3D();
+            const targetRay = new THREE.Object3D();
+            this.threeScene.add(grip);
+            this.threeScene.add(targetRay);
+            this.xrControllers.set(s.handedness || 'unknown', { grip, targetRay });
+          });
+        });
+
+        // Clean up session end
+        session.addEventListener('end', () => {
+          this.xrControllers.forEach(c => {
+            if (c.grip) this.threeScene.remove(c.grip);
+            if (c.targetRay) this.threeScene.remove(c.targetRay);
+          });
+          this.xrControllers.clear();
+          this.xrSession = null;
+        });
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // Update controller poses from XRFrame (to be called by main render loop if available)
+  updateXRControllers(frame: XRFrame, referenceSpace: XRReferenceSpace) {
+    if (!this.xrSession) return;
+    for (const inputSource of this.xrSession.inputSources) {
+      const handed = inputSource.handedness || 'unknown';
+      const controller = this.xrControllers.get(handed);
+      if (!controller) continue;
+
+      const gripPose = frame.getPose((inputSource as any).gripSpace || inputSource.targetRaySpace, referenceSpace as any);
+      if (gripPose && controller.grip) {
+        controller.grip.position.set(gripPose.transform.position.x, gripPose.transform.position.y, gripPose.transform.position.z);
+        controller.grip.quaternion.set(gripPose.transform.orientation.x, gripPose.transform.orientation.y, gripPose.transform.orientation.z, gripPose.transform.orientation.w);
+      }
+
+      const rayPose = frame.getPose(inputSource.targetRaySpace, referenceSpace as any);
+      if (rayPose && controller.targetRay) {
+        controller.targetRay.position.set(rayPose.transform.position.x, rayPose.transform.position.y, rayPose.transform.position.z);
+        controller.targetRay.quaternion.set(rayPose.transform.orientation.x, rayPose.transform.orientation.y, rayPose.transform.orientation.z, rayPose.transform.orientation.w);
+      }
+    }
   }
 }

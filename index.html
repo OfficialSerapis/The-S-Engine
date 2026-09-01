@@ -73,6 +73,7 @@
       font-weight: 800;
       letter-spacing: 1px;
       background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
+      background-clip: text;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       text-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
@@ -205,15 +206,19 @@
       grid-column: 2;
       grid-row: 1;
       position: relative;
+      isolation: isolate;
       background: #040508;
       border-radius: 12px;
       overflow: hidden;
     }
 
     #gameCanvas {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       display: block;
+      z-index: 0;
       background: radial-gradient(circle at center, #0e1220 0%, #030407 100%);
     }
 
@@ -225,7 +230,7 @@
       display: flex;
       justify-content: space-between;
       pointer-events: none;
-      z-index: 10;
+      z-index: 20;
     }
 
     .overlay-controls {
@@ -266,6 +271,7 @@
       color: var(--neon-green);
       border: 1px solid rgba(16, 185, 129, 0.2);
       pointer-events: none;
+      z-index: 15;
     }
 
     /* Left Panel: Properties / Modeling */
@@ -690,6 +696,66 @@
       color: var(--neon-cyan);
     }
 
+    /* VR HUD / Transition Animations */
+    .vr-hud {
+      position: absolute;
+      z-index: 50;
+      left: 50%;
+      top: 8%;
+      transform: translateX(-50%) translateY(-10%);
+      background: rgba(4,6,8,0.7);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 10px 16px;
+      border-radius: 10px;
+      color: var(--text-main);
+      opacity: 0;
+      transition: transform 320ms cubic-bezier(.2,.9,.2,1), opacity 240ms ease;
+      pointer-events: none;
+      backdrop-filter: blur(6px);
+    }
+
+    .vr-hud.show {
+      transform: translateX(-50%) translateY(0%);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .vr-gamehud {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      z-index: 60;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(168,85,247,0.06));
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.06);
+      color: white;
+      font-weight: 700;
+      transform: translateY(12px);
+      opacity: 0;
+      transition: transform 280ms cubic-bezier(.2,.9,.2,1), opacity 220ms ease;
+      pointer-events: none;
+    }
+
+    .vr-gamehud.show {
+      transform: translateY(0px);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .fade-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.0);
+      transition: background 320ms ease;
+      z-index: 40;
+      pointer-events: none;
+    }
+
+    .fade-overlay.active {
+      background: rgba(0,0,0,0.45);
+      pointer-events: auto;
+    }
     .spinner {
       border: 3px solid rgba(6, 182, 212, 0.1);
       border-top: 3px solid var(--neon-cyan);
@@ -736,6 +802,22 @@
         <select id="langSelect" onchange="updateEngineLanguage(this.value)">
           <option value="en">English</option>
           <option value="zh">中文 (China)</option>
+        </select>
+      </div>
+
+      <!-- Template Accelerator Selector -->
+      <div class="control-group">
+        <span class="control-label" id="templateLabel">TEMPLATE:</span>
+        <select id="templateSelect" onchange="updateEngineTemplate(this.value)">
+          <option value="BaseProject_3D" selected>BaseProject_3D</option>
+          <option value="BaseProject_2D">BaseProject_2D</option>
+          <option value="3D-Game-Engine-Template-master">3D-Game-Engine-Template-master</option>
+          <option value="unity-project-template-ar-main">unity-project-template-ar-main</option>
+          <option value="ARCore-Educational-Templates-master">ARCore-Educational-Templates-master</option>
+          <option value="godot-master">godot-master</option>
+          <option value="blockly-main">blockly-main</option>
+          <option value="FAudio-master">FAudio-master</option>
+          <option value="blender-addons-main">blender-addons-main</option>
         </select>
       </div>
 
@@ -1033,6 +1115,7 @@ log("Created rotating neon cube!");</textarea>
     // Startup initializer
     window.addEventListener('load', () => {
       engine.renderer.initWebGL(canvas);
+      document.getElementById('templateSelect').value = engine.getActiveTemplate();
 
       // Add dynamic listener for resizing
       window.addEventListener('resize', () => {
@@ -1044,6 +1127,14 @@ log("Created rotating neon cube!");</textarea>
       
       // Setup step sequencer grid
       buildSequencerGrid();
+      updateEngineTemplate(engine.getActiveTemplate());
+
+      // Start the engine main loop so renderer and physics run
+      try {
+        engine.start();
+      } catch (e) {
+        console.warn('Engine start failed or already running:', e && e.message);
+      }
 
       // Trigger diagnostic logger loop
       setInterval(updatePerformanceStats, 300);
@@ -1123,13 +1214,20 @@ log("Created rotating neon cube!");</textarea>
     };
 
     // Viewport Mode switcher
-    window.switchRenderMode = (mode) => {
+    window.switchRenderMode = async (mode) => {
       document.getElementById('btnMode3d').classList.remove('active');
       document.getElementById('btnMode2d').classList.remove('active');
       document.getElementById('btnModeAr').classList.remove('active');
       document.getElementById('btnModeVr').classList.remove('active');
 
-      engine.setRenderMode(mode);
+      if (mode === 'ar') {
+        await engine.enterAR();
+      } else if (mode === 'vr') {
+        // Launch the Play VR Demo flow which hides UI and boots VR scene
+        await enterPlayVRDemo();
+      } else {
+        engine.setRenderMode(mode);
+      }
 
       if (mode === '3d') document.getElementById('btnMode3d').classList.add('active');
       else if (mode === '2d') document.getElementById('btnMode2d').classList.add('active');
@@ -1459,6 +1557,369 @@ log("Created rotating neon cube!");</textarea>
       }
     };
 
+    window.updateEngineTemplate = (templateName) => {
+      const selected = engine.setTemplateAccelerator(templateName);
+      const selectedMode = engine.renderMode;
+      switchRenderMode(selectedMode);
+      log(`Active workspace accelerator set to ${selected}. Renderer mode synced to ${selectedMode}.`);
+    };
+
+    // Simple input and control loop for playable VR arena
+    window._sEngineInput = {
+      keys: {},
+      gamepadIndex: null,
+      moveSpeed: 6.0
+    };
+    // Track previous gamepad button states for edge detection
+    window._sEngineInput.prevButtons = {};
+
+    window.addEventListener('keydown', (e) => { window._sEngineInput.keys[e.code] = true; });
+    window.addEventListener('keyup', (e) => { window._sEngineInput.keys[e.code] = false; });
+
+    function pollGamepad() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      for (let i = 0; i < pads.length; i++) {
+        const p = pads[i];
+        if (p && p.connected) {
+          window._sEngineInput.gamepadIndex = i;
+          return p;
+        }
+      }
+      window._sEngineInput.gamepadIndex = null;
+      return null;
+    }
+
+    function controlUpdateLoop() {
+      try {
+        const scene = engine.scene;
+        if (scene && scene.id === 'vr-arena') {
+          const player = scene.objects.find(o => o.name === 'VR_Player' || o.id === 'VR_Player');
+          if (player) {
+            let dx = 0, dz = 0;
+            if (window._sEngineInput.keys['KeyW'] || window._sEngineInput.keys['ArrowUp']) dz -= 1;
+            if (window._sEngineInput.keys['KeyS'] || window._sEngineInput.keys['ArrowDown']) dz += 1;
+            if (window._sEngineInput.keys['KeyA'] || window._sEngineInput.keys['ArrowLeft']) dx -= 1;
+            if (window._sEngineInput.keys['KeyD'] || window._sEngineInput.keys['ArrowRight']) dx += 1;
+
+            const gp = pollGamepad();
+            if (gp) {
+              const lx = gp.axes[0] || 0;
+              const ly = gp.axes[1] || 0;
+              dx += lx;
+              dz += ly;
+              // Button edge detection
+              const b0 = gp.buttons && gp.buttons[0] && gp.buttons[0].pressed;
+              const b1 = gp.buttons && gp.buttons[1] && gp.buttons[1].pressed;
+              const prev0 = window._sEngineInput.prevButtons[0] || false;
+              const prev1 = window._sEngineInput.prevButtons[1] || false;
+
+              // Button 0: grab/collect nearest goal if close to player
+              if (b0 && !prev0) {
+                try {
+                  const playerPos = player.transform.position;
+                  let nearest = null;
+                  let nd = Infinity;
+                  (window._gameplay && window._gameplay.goals || []).forEach(g => {
+                    if (window._gameplay.collected && window._gameplay.collected[g.id]) return;
+                    const ddx = playerPos.x - g.transform.position.x;
+                    const ddz = playerPos.z - g.transform.position.z;
+                    const d = Math.hypot(ddx, ddz);
+                    if (d < nd) { nd = d; nearest = g; }
+                  });
+                  if (nearest && nd < 2.0) {
+                    window._gameplay.collected[nearest.id] = true;
+                    window._gameplay.score += 1;
+                    log('Collected: ' + nearest.name);
+                  }
+                } catch (e) {}
+              }
+
+              // Button 1: reset player position (edge)
+              if (b1 && !prev1) {
+                try {
+                  player.transform.position.x = 0;
+                  player.transform.position.z = 0;
+                  log('Player reset to origin');
+                } catch (e) {}
+              }
+
+              // Update prev button states
+              window._sEngineInput.prevButtons[0] = !!b0;
+              window._sEngineInput.prevButtons[1] = !!b1;
+            }
+
+            if (dx !== 0 || dz !== 0) {
+              const mag = Math.hypot(dx, dz) || 1;
+              const speed = window._sEngineInput.moveSpeed / 60; // per-frame approx
+              player.transform.position.x += (dx / mag) * speed;
+              player.transform.position.z += (dz / mag) * speed;
+            }
+
+            // XR controller continuous locomotion: if XR session active, factor controller grip orientation
+            try {
+              const xrSession = engine.renderer && engine.renderer.xrSession ? engine.renderer.xrSession : null;
+              if (xrSession) {
+                // prefer left-hand grip forward vector if present
+                const ctrl = engine.renderer.xrControllers && (engine.renderer.xrControllers.get('left') || engine.renderer.xrControllers.get('right'));
+                if (ctrl && ctrl.grip) {
+                  // compute forward vector from grip quaternion
+                  const q = ctrl.grip.quaternion;
+                  const forward = { x: 0, y: 0, z: -1 };
+                  const v = new THREE.Vector3(forward.x, forward.y, forward.z).applyQuaternion(q);
+                  player.transform.position.x += v.x * 0.02 * (window._sEngineInput.moveSpeed / 6);
+                  player.transform.position.z += v.z * 0.02 * (window._sEngineInput.moveSpeed / 6);
+                }
+              }
+            } catch (e) {}
+          }
+        }
+      } catch (e) {
+        // swallow control errors
+      }
+      // Gameplay tick: check for goal collisions and update HUD
+      try {
+        if (window._gameplay && window._gameplay.running) {
+          const gp = window._gameplay;
+          const player = engine.scene.objects.find(o => o.name === 'VR_Player' || o.id === 'VR_Player');
+          if (player) {
+            gp.goals.forEach(goal => {
+              if (!gp.collected[goal.id]) {
+                const dx = player.transform.position.x - goal.transform.position.x;
+                const dz = player.transform.position.z - goal.transform.position.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist < 1.5) {
+                  gp.collected[goal.id] = true;
+                  gp.score += 1;
+                }
+              }
+            });
+
+            // Update timer
+            const elapsed = Math.floor((Date.now() - gp.startTime) / 1000);
+            gp.timeLeft = Math.max(0, (gp.template.rules.timeLimitSeconds || 90) - elapsed);
+
+            const hud = document.getElementById('vrGameHud');
+            if (hud) hud.innerText = `Score: ${gp.score} | Time: ${gp.timeLeft}s`;
+
+            if (gp.timeLeft <= 0) {
+              gp.running = false;
+              log(`Game Over — Score: ${gp.score}`);
+            }
+          }
+        }
+      } catch (e) {
+        // ignore gameplay errors
+      }
+      requestAnimationFrame(controlUpdateLoop);
+    }
+
+    // Start control loop
+    controlUpdateLoop();
+
+    // Play VR Demo flow: hide UI, create scene, enter VR and show HUD
+    async function enterPlayVRDemo() {
+      // Preserve current layout and then hide side panels and bottom panels
+      window._previousTemplateCols = document.querySelector('.workspace-container').style.gridTemplateColumns || '300px 1fr 340px';
+      document.querySelectorAll('.panel').forEach(p => p.style.display = 'none');
+      document.querySelector('.workspace-container').style.gridTemplateColumns = '0fr 1fr 0fr';
+      if (document.getElementById('helpBtn')) document.getElementById('helpBtn').style.display = 'none';
+
+      // Ensure VR scene exists
+      try { if (!engine.scene || engine.scene.id !== 'vr-arena') engine.createVRScene(); } catch (e) { console.warn(e); }
+
+      // Show HUD instruction
+      let hud = document.getElementById('vrDemoHud');
+      if (!hud) {
+        hud = document.createElement('div');
+        hud.id = 'vrDemoHud';
+        hud.style.position = 'absolute';
+        hud.style.top = '12px';
+        hud.style.left = '12px';
+        hud.style.zIndex = '60';
+        hud.style.padding = '8px 12px';
+        hud.style.background = 'rgba(0,0,0,0.6)';
+        hud.style.border = '1px solid rgba(255,255,255,0.06)';
+        hud.style.borderRadius = '8px';
+        hud.style.color = 'white';
+        hud.style.fontFamily = 'Inter, sans-serif';
+        hud.innerText = 'Play VR Demo — Use WASD / Gamepad to move. Press ESC to exit.';
+        document.querySelector('.viewport-panel').appendChild(hud);
+      }
+
+      // Enter VR
+      const ok = await engine.enterVR();
+      if (!ok) log('WebXR not available; demo running in split-screen VR view.');
+
+      // If we have a real XR session, wire controller buttons to gameplay actions
+      try {
+        const xrSession = engine.renderer && engine.renderer.xrSession ? engine.renderer.xrSession : null;
+        if (xrSession) {
+          // Acquire reference space
+          let refSpace = null;
+          try { refSpace = await xrSession.requestReferenceSpace('local-floor'); } catch (err) { try { refSpace = await xrSession.requestReferenceSpace('local'); } catch (err2) { refSpace = null; } }
+
+          window._xrPrevButtons = window._xrPrevButtons || {};
+
+          const onXRFrame = (time, frame) => {
+            if (!window._isPlayVRDemo) return;
+            // queue next
+            xrSession.requestAnimationFrame(onXRFrame);
+
+            // Update controller visuals/poses
+            if (refSpace && frame) {
+              try { engine.renderer.updateXRControllers(frame, refSpace); } catch (e) {}
+            }
+
+            // Map XR gamepad buttons to gameplay actions (edge-detect)
+            for (const inputSource of xrSession.inputSources) {
+              const hand = inputSource.handedness || 'unknown';
+              const gp = inputSource.gamepad;
+              if (!gp) continue;
+
+              const prev = window._xrPrevButtons[hand] || [];
+              const b0 = gp.buttons && gp.buttons[0] && gp.buttons[0].pressed;
+              const b1 = gp.buttons && gp.buttons[1] && gp.buttons[1].pressed;
+
+              // Button 0: collect nearest goal
+              if (b0 && !prev[0]) {
+                try {
+                  const player = engine.scene.objects.find(o => o.name === 'VR_Player' || o.id === 'VR_Player');
+                  if (player) {
+                    const playerPos = player.transform.position;
+                    let nearest = null;
+                    let nd = Infinity;
+                    (window._gameplay && window._gameplay.goals || []).forEach(g => {
+                      if (window._gameplay.collected && window._gameplay.collected[g.id]) return;
+                      const ddx = playerPos.x - g.transform.position.x;
+                      const ddz = playerPos.z - g.transform.position.z;
+                      const d = Math.hypot(ddx, ddz);
+                      if (d < nd) { nd = d; nearest = g; }
+                    });
+                    if (nearest && nd < 2.0) {
+                      window._gameplay.collected[nearest.id] = true;
+                      window._gameplay.score += 1;
+                      const hud = document.getElementById('vrGameHud'); if (hud) hud.innerText = `Score: ${window._gameplay.score} | Time: ${window._gameplay.timeLeft}s`;
+                      log('Collected (XR): ' + nearest.name);
+                    }
+                  }
+                } catch (e) {}
+              }
+
+              // Button 1: reset position
+              if (b1 && !prev[1]) {
+                try {
+                  const player = engine.scene.objects.find(o => o.name === 'VR_Player' || o.id === 'VR_Player');
+                  if (player) {
+                    player.transform.position.x = 0; player.transform.position.z = 0;
+                    log('Player reset to origin (XR)');
+                  }
+                } catch (e) {}
+              }
+
+              // store previous
+              window._xrPrevButtons[hand] = gp.buttons.map(b => !!b.pressed);
+            }
+          };
+
+          // start XR RAF loop
+            xrSession.requestAnimationFrame(onXRFrame);
+        }
+      } catch (e) {
+        console.warn('XR wiring failed:', e);
+      }
+
+      // Initialize gameplay manager from template
+      try {
+        const res = await fetch('./templates/vr-gameplay-template.json');
+        const tpl = await res.json();
+        const timeLimit = (tpl.rules && tpl.rules.timeLimitSeconds) ? tpl.rules.timeLimitSeconds : 90;
+
+        // Map goal objects
+        const goals = engine.scene.objects.filter(o => /goal/i.test(o.name || o.id));
+        const collected = {};
+        goals.forEach(g => { collected[g.id] = false; });
+
+        window._gameplay = {
+          template: tpl,
+          score: 0,
+          timeLeft: timeLimit,
+          startTime: Date.now(),
+          running: true,
+          goals: goals,
+          collected: collected
+        };
+
+        // Create HUD for score/time (animated)
+        let gameHud = document.getElementById('vrGameHud');
+        if (!gameHud) {
+          gameHud = document.createElement('div');
+          gameHud.id = 'vrGameHud';
+          gameHud.className = 'vr-gamehud show';
+          gameHud.style.fontFamily = 'Inter, sans-serif';
+          gameHud.style.fontSize = '0.9rem';
+          gameHud.innerText = `Score: 0 | Time: ${timeLimit}s`;
+          document.querySelector('.viewport-panel').appendChild(gameHud);
+          // After a short delay, ensure class remains to animate in
+          setTimeout(() => gameHud.classList.add('show'), 20);
+        } else {
+          // ensure visible
+          gameHud.classList.add('show');
+        }
+      } catch (e) {
+        console.warn('Failed to init gameplay template:', e);
+        window._gameplay = { running: false };
+      }
+
+      // Set a demo flag and show HUD transition
+      window._isPlayVRDemo = true;
+      // show fade overlay and HUD with animation class
+      const fade = document.createElement('div');
+      fade.id = 'vrFadeOverlay';
+      fade.className = 'fade-overlay active';
+      document.querySelector('.viewport-panel').appendChild(fade);
+
+      const vHud = document.createElement('div');
+      vHud.id = 'vrHudMain';
+      vHud.className = 'vr-hud show';
+      vHud.innerHTML = '<strong>ENTERING VR DEMO</strong><div style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">Press ESC to exit demo.</div>';
+      document.querySelector('.viewport-panel').appendChild(vHud);
+
+      setTimeout(() => {
+        // gracefully remove intro hud
+        try { vHud.classList.remove('show'); vHud.remove(); } catch (e) {}
+      }, 2200);
+    }
+
+    // Exit Play VR Demo and restore UI
+    function exitPlayVRDemo() {
+      // Restore panels
+      document.querySelectorAll('.panel').forEach(p => p.style.display = 'flex');
+      document.querySelector('.workspace-container').style.gridTemplateColumns = window._previousTemplateCols || '300px 1fr 340px';
+      document.getElementById('helpBtn').style.display = 'inline-block';
+
+      // Remove HUD
+      const hud = document.getElementById('vrDemoHud'); if (hud) hud.remove();
+
+      // Return to regular 3D mode
+      engine.setRenderMode('3d');
+
+      // End any active XR session
+      try {
+        const xrSession = engine.renderer && engine.renderer.xrSession ? engine.renderer.xrSession : null;
+        if (xrSession && typeof xrSession.end === 'function') {
+          xrSession.end();
+        }
+      } catch (e) {}
+      window._isPlayVRDemo = false;
+    }
+
+    // Escape key exits demo when active
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && window._isPlayVRDemo) {
+        exitPlayVRDemo();
+      }
+    });
+
     // Localization text updates
     window.updateEngineLanguage = (lang) => {
       engine.setLanguage(lang);
@@ -1469,6 +1930,7 @@ log("Created rotating neon cube!");</textarea>
       document.getElementById('fpsLabel').innerText = isZh ? "帧率目标:" : "FPS TARGET:";
       document.getElementById('physLabel').innerText = isZh ? "物理环境:" : "PHYSICS:";
       document.getElementById('langLabel').innerText = isZh ? "语言:" : "LANG:";
+      document.getElementById('templateLabel').innerText = isZh ? "模板:" : "TEMPLATE:";
       document.getElementById('helpBtn').innerText = isZh ? "❓ 帮助手册" : "❓ Help";
 
       // Left Panel Tabs
