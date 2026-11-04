@@ -4,14 +4,20 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
-  build-and-release:
-    strategy:
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-
+  build:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,6 +26,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
@@ -27,50 +34,47 @@ jobs:
       - name: Build web app
         run: npm run build
 
-      - name: Run electron-builder (Windows)
-        if: runner.os == 'Windows'
-        env:
-          ELECTRON_BUILDER_SKIP_DOWNLOAD: 'true'
-        run: npx electron-builder --win
+      - name: Package release ZIPs
+        run: node scripts/release-multi.js
 
-      - name: Run electron-builder (macOS)
-        if: runner.os == 'macOS'
-        run: npx electron-builder --mac
-
-      - name: Run electron-builder (Linux)
-        if: runner.os == 'Linux'
-        run: npx electron-builder --linux
-
-      - name: Upload artifact
+      - name: Upload release ZIPs
         uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ matrix.os }}
-          path: electron-dist/**
+          name: release-zips
+          path: releases/*.zip
 
-  publish:
-    needs: build-and-release
+      - name: Upload website build
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  release:
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Download artifacts
+      - name: Download release ZIPs
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: release-zips
+          path: releases
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
-          files: "artifacts/**/**/*"
+          files: releases/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload to S3 (optional)
-        uses: jakejarvis/s3-sync-action@v0.6.0
-        if: github.event_name == 'push'
-        with:
-          args: --acl public-read --delete
-        env:
-          AWS_S3_BUCKET: ${{ secrets.S3_BUCKET }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          AWS_REGION: ${{ secrets.AWS_REGION }}
+  deploy-pages:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 
